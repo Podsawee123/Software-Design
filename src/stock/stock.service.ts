@@ -6,7 +6,11 @@ import {
   type History,
   type HistorySummary,
   type Interval,
+  type CompareResult,
+  type CompareRow,
   type MultiQuote,
+  type Overview,
+  type QuoteError,
   type NewsResult,
   type PricePoint,
   type Quote,
@@ -16,6 +20,8 @@ import {
 
 const SYMBOL_RE = /^[A-Za-z0-9.\-^=]{1,15}$/;
 const MAX_SYMBOLS = 10;
+export const MAIN_SYMBOL = 'AMD';
+export const DEFAULT_PEERS = ['NVDA', 'INTC', 'QCOM', 'TSM'];
 const INTRADAY: Interval[] = ['5m', '15m', '30m', '1h'];
 const SHORT_RANGES: Range[] = ['1d', '5d', '1mo'];
 
@@ -29,7 +35,7 @@ export class StockService {
 
   // Use case: Validate Symbol (ถูก include โดย Get Stock Quote และ Get Price History)
   validateSymbol(symbol: string | undefined): string {
-    const s = (symbol ?? 'AAPL').trim().toUpperCase();
+    const s = (symbol ?? MAIN_SYMBOL).trim().toUpperCase();
     if (!SYMBOL_RE.test(s)) throw new BadRequestException('Invalid symbol');
     return s;
   }
@@ -192,9 +198,83 @@ export class StockService {
     };
   }
 
+  // Use case: Compare with Competitors (AMD เทียบกับคู่แข่ง)
+  async compare(
+    rawSymbols?: string,
+    rawRange?: string,
+  ): Promise<CompareResult> {
+    const range = this.resolveRange(rawRange ?? '1mo');
+    const peers = rawSymbols
+      ? rawSymbols
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean)
+      : DEFAULT_PEERS;
+    const list = [...new Set([MAIN_SYMBOL, ...peers])];
+    if (list.length > MAX_SYMBOLS)
+      throw new BadRequestException(`Max ${MAX_SYMBOLS - 1} peers`);
+    const rows = await Promise.all(
+      list.map(async (s): Promise<CompareRow | QuoteError> => {
+        try {
+          const [q, h] = await Promise.all([
+            this.getQuote(s),
+            this.getHistory(s, range, '1d'),
+          ]);
+          return {
+            symbol: q.symbol,
+            name: q.name,
+            price: q.price,
+            currency: q.currency,
+            dayChangePercent: q.changePercent,
+            periodChangePercent: h.summary.changePercent,
+            rank: 0,
+          };
+        } catch (e) {
+          return {
+            symbol: s,
+            error: e instanceof HttpException ? e.message : 'Unknown error',
+          };
+        }
+      }),
+    );
+    const ok = rows
+      .filter((r): r is CompareRow => !('error' in r))
+      .sort(
+        (a, b) =>
+          (b.periodChangePercent ?? -Infinity) -
+          (a.periodChangePercent ?? -Infinity),
+      );
+    ok.forEach((r, i) => (r.rank = i + 1));
+    const errors = rows.filter((r): r is QuoteError => 'error' in r);
+    const main = ok.find((r) => r.symbol === MAIN_SYMBOL);
+    return {
+      main: MAIN_SYMBOL,
+      range,
+      mainRank: main?.rank ?? null,
+      ranking: ok,
+      errors,
+      source: 'Yahoo Finance',
+    };
+  }
+
+  // Use case: View AMD Overview (หน้าแรก)
+  async overview(): Promise<Overview> {
+    const [quote, history, news] = await Promise.all([
+      this.getQuote(MAIN_SYMBOL),
+      this.getHistory(MAIN_SYMBOL, '1mo', '1d'),
+      this.getNews(MAIN_SYMBOL, '3'),
+    ]);
+    return {
+      stock: quote,
+      last30Days: history.summary,
+      latestNews: news.news,
+      source: 'Yahoo Finance',
+    };
+  }
+
   // Use case: Get Stock News
   async getNews(rawQuery?: string, rawCount?: string): Promise<NewsResult> {
-    const query = (rawQuery ?? '').trim();
+    const query = (rawQuery ?? MAIN_SYMBOL).trim();
     if (!query) throw new BadRequestException('Missing ?q=');
     const n = Number(rawCount);
     const count = Number.isInteger(n) && n > 0 ? Math.min(n, 20) : 10;

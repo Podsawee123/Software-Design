@@ -64,6 +64,17 @@ describe('Stock API (e2e)', () => {
     return request(app.getHttpServer()).get('/search?q=apple').expect(200);
   });
 
+  it('/ (GET) shows AMD overview', async () => {
+    const res = await request(app.getHttpServer()).get('/').expect(200);
+    expect(res.body.stock).toMatchObject({ price: 328.73 });
+    expect(res.body.last30Days.count).toBe(1);
+  });
+
+  it('/compare (GET)', async () => {
+    const res = await request(app.getHttpServer()).get('/compare').expect(200);
+    expect(res.body.ranking.length).toBeGreaterThan(0);
+  });
+
   it('/quotes (GET)', async () => {
     const res = await request(app.getHttpServer())
       .get('/quotes?symbols=AAPL,MSFT')

@@ -173,3 +173,29 @@ export interface YahooSearchResponse {
     relatedTickers?: string[];
   }>;
 }
+
+export interface CompareRow {
+  symbol: string;
+  name: string | null;
+  price: number;
+  currency: string;
+  dayChangePercent: number | null;
+  periodChangePercent: number | null;
+  rank: number;
+}
+
+export interface CompareResult {
+  main: string;
+  range: Range;
+  mainRank: number | null;
+  ranking: CompareRow[];
+  errors: QuoteError[];
+  source: 'Yahoo Finance';
+}
+
+export interface Overview {
+  stock: Quote;
+  last30Days: HistorySummary;
+  latestNews: NewsItem[];
+  source: 'Yahoo Finance';
+}

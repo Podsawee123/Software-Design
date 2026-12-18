@@ -146,6 +146,25 @@ describe('StockService', () => {
     expect(h.range).toBe('1mo');
   });
 
+  it('defaults to AMD', async () => {
+    await service.getQuote();
+    expect(yahoo.getChart).toHaveBeenLastCalledWith('AMD', '1d');
+  });
+
+  it('compares AMD with peers and ranks them', async () => {
+    const r = await service.compare('NVDA,INTC');
+    expect(r.main).toBe('AMD');
+    expect(r.range).toBe('1mo');
+    expect(r.ranking).toHaveLength(3);
+    expect(r.ranking.map((x) => x.rank)).toEqual([1, 2, 3]);
+  });
+
+  it('builds the overview', async () => {
+    const o = await service.overview();
+    expect(o.stock.price).toBe(328.73);
+    expect(o.latestNews).toHaveLength(1);
+  });
+
   it('searches symbols', async () => {
     const s = await service.search('apple');
     expect(s.results[0]).toEqual({

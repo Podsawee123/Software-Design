@@ -1,17 +1,25 @@
 import { Controller, Get } from '@nestjs/common';
+import { StockService } from './stock/stock.service.js';
 
 @Controller()
 export class AppController {
+  constructor(private readonly stockService: StockService) {}
+
+  // GET /  เปิดแล้วเห็นข้อมูลหุ้น AMD เลย
   @Get()
-  index() {
+  async index() {
+    const overview = await this.stockService.overview();
     return {
-      name: 'Stock Price API (Yahoo Finance)',
+      name: 'AMD Stock API (Yahoo Finance)',
+      updatedAt: new Date().toISOString(),
+      ...overview,
       endpoints: [
-        '/quote?symbol=AAPL',
-        '/quotes?symbols=AAPL,MSFT,PTT.BK',
-        '/history?symbol=AAPL&range=1y&interval=1wk',
-        '/search?q=apple',
-        '/news?q=AAPL&count=10',
+        '/quote',
+        '/history?range=1y&interval=1wk',
+        '/compare',
+        '/news?count=10',
+        '/quotes?symbols=AMD,NVDA,INTC',
+        '/search?q=advanced micro',
       ],
     };
   }
