@@ -31,18 +31,28 @@ describe('StockService', () => {
   let service: StockService;
   const yahoo = {
     getChart: vi.fn().mockResolvedValue(chart),
-    search: vi
-      .fn()
-      .mockResolvedValue({
-        quotes: [
-          {
-            symbol: 'AAPL',
-            shortname: 'Apple Inc.',
-            exchange: 'NMS',
-            quoteType: 'EQUITY',
-          },
-        ],
-      }),
+    search: vi.fn().mockResolvedValue({
+      quotes: [
+        {
+          symbol: 'AAPL',
+          shortname: 'Apple Inc.',
+          exchange: 'NMS',
+          exchDisp: 'NASDAQ',
+          quoteType: 'EQUITY',
+          sectorDisp: 'Technology',
+          industryDisp: 'Consumer Electronics',
+        },
+      ],
+      news: [
+        {
+          title: 'Apple news',
+          publisher: 'AFP',
+          link: 'https://x',
+          providerPublishTime: 1797606135,
+          relatedTickers: ['AAPL'],
+        },
+      ],
+    }),
   };
 
   beforeEach(async () => {
@@ -63,7 +73,58 @@ describe('StockService', () => {
       previousClose: 326.57,
       currency: 'USD',
     });
+    expect(q.change).toBeCloseTo(2.16, 2);
+    expect(q.changePercent).toBeCloseTo(0.66, 2);
+    expect(q.open).toBe(1);
     expect(yahoo.getChart).toHaveBeenCalledWith('AAPL', '1d');
+  });
+
+  it('returns many quotes and keeps per-symbol errors', async () => {
+    const r = await service.getQuotes('AAPL, msft ,bad sym!');
+    expect(r.count).toBe(3);
+    expect(r.quotes[2]).toEqual({
+      symbol: 'BAD SYM!',
+      error: 'Invalid symbol',
+    });
+  });
+
+  it('limits /quotes to 10 symbols', async () => {
+    await expect(
+      service.getQuotes('A,B,C,D,E,F,G,H,I,J,K'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('falls back to daily interval for long ranges', () => {
+    expect(service.resolveInterval('5m', '1y')).toBe('1d');
+    expect(service.resolveInterval('1wk', '5y')).toBe('1wk');
+    expect(service.resolveInterval(undefined, '1d')).toBe('5m');
+  });
+
+  it('summarizes history', () => {
+    const s = service.summarize([
+      { date: 'a', open: 1, high: 12, low: 9, close: 10, volume: 100 },
+      { date: 'b', open: 1, high: 13, low: 10, close: 11, volume: 300 },
+    ]);
+    expect(s).toMatchObject({
+      count: 2,
+      firstClose: 10,
+      lastClose: 11,
+      change: 1,
+      changePercent: 10,
+      highest: 13,
+      lowest: 9,
+      averageVolume: 200,
+    });
+  });
+
+  it('returns news', async () => {
+    const n = await service.getNews('AAPL', '5');
+    expect(n.news[0]).toMatchObject({
+      title: 'Apple news',
+      publisher: 'AFP',
+      relatedSymbols: ['AAPL'],
+    });
+    expect(yahoo.search).toHaveBeenLastCalledWith('AAPL', 0, 5);
   });
 
   it('rejects an invalid symbol', async () => {
@@ -76,6 +137,8 @@ describe('StockService', () => {
     const h = await service.getHistory('AAPL', '5d');
     expect(h.range).toBe('5d');
     expect(h.prices).toHaveLength(1);
+    expect(h.interval).toBe('1d');
+    expect(h.summary.count).toBe(1);
   });
 
   it('defaults range to 1mo', async () => {
@@ -88,8 +151,10 @@ describe('StockService', () => {
     expect(s.results[0]).toEqual({
       symbol: 'AAPL',
       name: 'Apple Inc.',
-      exchange: 'NMS',
+      exchange: 'NASDAQ',
       type: 'EQUITY',
+      sector: 'Technology',
+      industry: 'Consumer Electronics',
     });
   });
 

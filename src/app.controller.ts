@@ -8,8 +8,10 @@ export class AppController {
       name: 'Stock Price API (Yahoo Finance)',
       endpoints: [
         '/quote?symbol=AAPL',
-        '/history?symbol=AAPL&range=1mo',
+        '/quotes?symbols=AAPL,MSFT,PTT.BK',
+        '/history?symbol=AAPL&range=1y&interval=1wk',
         '/search?q=apple',
+        '/news?q=AAPL&count=10',
       ],
     };
   }

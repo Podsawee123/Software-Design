@@ -23,6 +23,9 @@ export class YahooFinanceClient {
     } catch {
       throw new BadGatewayException('Cannot reach Yahoo Finance');
     }
+    if (res.status === 404) {
+      throw new NotFoundException('Symbol not found');
+    }
     if (!res.ok) {
       throw new BadGatewayException(`Yahoo Finance responded ${res.status}`);
     }
@@ -41,8 +44,12 @@ export class YahooFinanceClient {
     return result;
   }
 
-  async search(q: string): Promise<YahooSearchResponse> {
-    const url = `${BASE_URL}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0`;
+  async search(
+    q: string,
+    quotesCount = 10,
+    newsCount = 0,
+  ): Promise<YahooSearchResponse> {
+    const url = `${BASE_URL}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=${quotesCount}&newsCount=${newsCount}`;
     return this.getJson<YahooSearchResponse>(url);
   }
 }

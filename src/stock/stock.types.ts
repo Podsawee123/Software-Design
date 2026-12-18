@@ -1,5 +1,28 @@
-export const RANGES = ['5d', '1mo', '3mo', '6mo', '1y', '5y'] as const;
+export const RANGES = [
+  '1d',
+  '5d',
+  '1mo',
+  '3mo',
+  '6mo',
+  'ytd',
+  '1y',
+  '2y',
+  '5y',
+  '10y',
+  'max',
+] as const;
 export type Range = (typeof RANGES)[number];
+
+export const INTERVALS = [
+  '5m',
+  '15m',
+  '30m',
+  '1h',
+  '1d',
+  '1wk',
+  '1mo',
+] as const;
+export type Interval = (typeof INTERVALS)[number];
 
 export interface Quote {
   symbol: string;
@@ -8,9 +31,29 @@ export interface Quote {
   exchange: string;
   price: number;
   previousClose: number | null;
+  change: number | null;
+  changePercent: number | null;
+  open: number | null;
   dayHigh: number | null;
   dayLow: number | null;
+  volume: number | null;
+  fiftyTwoWeekHigh: number | null;
+  fiftyTwoWeekLow: number | null;
+  exchangeName: string | null;
+  type: string | null;
+  timezone: string | null;
   time: string;
+  source: 'Yahoo Finance';
+}
+
+export interface QuoteError {
+  symbol: string;
+  error: string;
+}
+
+export interface MultiQuote {
+  count: number;
+  quotes: Array<Quote | QuoteError>;
   source: 'Yahoo Finance';
 }
 
@@ -23,10 +66,23 @@ export interface PricePoint {
   volume: number | null;
 }
 
+export interface HistorySummary {
+  count: number;
+  firstClose: number | null;
+  lastClose: number | null;
+  change: number | null;
+  changePercent: number | null;
+  highest: number | null;
+  lowest: number | null;
+  averageVolume: number | null;
+}
+
 export interface History {
   symbol: string;
   currency: string;
   range: Range;
+  interval: Interval;
+  summary: HistorySummary;
   prices: PricePoint[];
   source: 'Yahoo Finance';
 }
@@ -36,6 +92,23 @@ export interface SearchItem {
   name: string | null;
   exchange: string | null;
   type: string | null;
+  sector: string | null;
+  industry: string | null;
+}
+
+export interface NewsItem {
+  title: string;
+  publisher: string | null;
+  link: string;
+  publishedAt: string | null;
+  relatedSymbols: string[];
+}
+
+export interface NewsResult {
+  query: string;
+  count: number;
+  news: NewsItem[];
+  source: 'Yahoo Finance';
 }
 
 export interface SearchResult {
@@ -56,6 +129,12 @@ export interface YahooChartResult {
     previousClose?: number;
     regularMarketDayHigh?: number;
     regularMarketDayLow?: number;
+    regularMarketVolume?: number;
+    fiftyTwoWeekHigh?: number;
+    fiftyTwoWeekLow?: number;
+    fullExchangeName?: string;
+    instrumentType?: string;
+    exchangeTimezoneName?: string;
     shortName?: string;
     longName?: string;
   };
@@ -81,6 +160,16 @@ export interface YahooSearchResponse {
     shortname?: string;
     longname?: string;
     exchange?: string;
+    exchDisp?: string;
     quoteType?: string;
+    sectorDisp?: string;
+    industryDisp?: string;
+  }>;
+  news?: Array<{
+    title: string;
+    publisher?: string;
+    link: string;
+    providerPublishTime?: number;
+    relatedTickers?: string[];
   }>;
 }

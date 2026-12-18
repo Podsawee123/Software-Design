@@ -29,7 +29,10 @@ describe('Stock API (e2e)', () => {
             ],
           },
         }),
-        search: async () => ({ quotes: [{ symbol: 'AAPL' }] }),
+        search: async () => ({
+          quotes: [{ symbol: 'AAPL' }],
+          news: [{ title: 't', link: 'https://x' }],
+        }),
       })
       .compile();
 
@@ -59,6 +62,20 @@ describe('Stock API (e2e)', () => {
 
   it('/search (GET)', () => {
     return request(app.getHttpServer()).get('/search?q=apple').expect(200);
+  });
+
+  it('/quotes (GET)', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/quotes?symbols=AAPL,MSFT')
+      .expect(200);
+    expect(res.body.count).toBe(2);
+  });
+
+  it('/news (GET)', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/news?q=AAPL')
+      .expect(200);
+    expect(res.body.news[0].title).toBe('t');
   });
 
   afterEach(async () => {
